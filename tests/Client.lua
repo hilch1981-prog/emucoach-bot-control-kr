@@ -29,7 +29,7 @@ return function()
     end
     local function noop() end
     local o={}
-    for name in ("SetWidth SetHeight SetSize SetMovable EnableMouse RegisterForDrag RegisterForClicks SetClampedToScreen StartMoving StopMovingOrSizing SetAllPoints SetTexture SetTextColor SetJustifyH SetJustifyV SetOwner AddLine SetFrameStrata SetBackdrop SetBackdropColor SetBackdropBorderColor SetFont SetNormalFontObject SetDisabledFontObject SetHighlightFontObject SetHighlightTexture SetNormalTexture SetPushedTexture SetVertexColor SetWordWrap SetNonSpaceWrap SetAutoFocus SetMultiLine SetFontObject SetFocus ClearFocus HighlightText SetMaxLetters SetTextInsets SetAlpha SetFrameLevel EnableMouseWheel SetScrollChild SetVerticalScroll SetMaxLines SetSpacing SetStatusBarTexture SetStatusBarColor SetMinMaxValues SetValue"):gmatch("%S+") do o[name]=noop end
+    for name in ("SetWidth SetHeight SetSize SetMovable EnableMouse RegisterForDrag RegisterForClicks SetClampedToScreen StartMoving StopMovingOrSizing SetAllPoints SetTexture SetTextColor SetJustifyH SetJustifyV SetOwner AddLine SetFrameStrata SetBackdrop SetBackdropColor SetBackdropBorderColor SetFont SetNormalFontObject SetDisabledFontObject SetHighlightFontObject SetHighlightTexture SetNormalTexture SetPushedTexture SetVertexColor SetWordWrap SetNonSpaceWrap SetAutoFocus SetMultiLine SetFontObject SetFocus ClearFocus HighlightText SetMaxLetters SetTextInsets SetAlpha SetFrameLevel EnableMouseWheel SetScrollChild SetVerticalScroll SetMaxLines SetSpacing SetStatusBarTexture SetGradientAlpha SetBlendMode SetStatusBarColor SetMinMaxValues SetValue"):gmatch("%S+") do o[name]=noop end
     function o:SetPoint(...) self.point={...} end
     function o:GetPoint() return unpack(self.point or {}) end
     function o:ClearAllPoints() self.point=nil end
@@ -58,6 +58,11 @@ return function()
     function o:UnregisterEvent(e) self.events[e]=nil end
     function o:IsEventRegistered(e) return self.events[e] end
     function o:SetScript(s,fn) self[s]=fn end
+    function o:GetScript(s) return self[s] end
+    function o:SetParent(p) self.parent=p end
+    function o:SetBackdrop() end
+    function o:GetFrameLevel() return 1 end
+    function o:SetTexCoord(...) self.texCoord={...} end
     function o:HookScript(s,fn)
         local old=self[s]
         self[s]=function(...) if old then old(...) end;fn(...) end
@@ -65,8 +70,26 @@ return function()
     function o:CreateFontString() return E.CreateFrame("FontString",nil,self) end
     function o:CreateTexture() return E.CreateFrame("Texture",nil,self) end
     function o:AddMessage(s) table.insert(c.logs,{self.id or 0,s}) end
-    function E.CreateFrame(t,n,p)
+    local function protected(f)
+        for _,s in ipairs(c.secure) do
+            local x=s
+            while x do if x==f then return true end;x=x.parent end
+            if s.point and s.point[2]==f then return true end
+        end
+    end
+    c.secure={}
+    for _,m in ipairs({"SetPoint","ClearAllPoints","SetSize","SetHeight","SetWidth","SetScale","Show","Hide","SetFrameLevel","SetFrameStrata","StartMoving","EnableMouse","SetParent"}) do
+        local old=o[m]
+        o[m]=function(self,...)
+            assert(not (c.lock and self~=E.UIParent and protected(self)),"blocked in combat: "..m.." "..tostring(self.name))
+            return old(self,...)
+        end
+    end
+    function o:GetLeft() return self.left or 100 end
+    function o:GetBottom() return self.bottom or 200 end
+    function E.CreateFrame(t,n,p,template)
         local f=setmetatable({events={},parent=p,name=n,kind=t}, {__index=o})
+        if template and template:find("Secure") then table.insert(c.secure,f) end
         if n then E[n]=f end
         table.insert(c.frames,f)
         return f
@@ -83,7 +106,7 @@ return function()
     end
     function c:button(name)
         for _,v in ipairs(self.frames) do
-            if v.kind=="Button" and v.text==name and v:IsVisible() and v.OnClick then return v end
+            if v.kind=="Button" and (v.caption or v.text)==name and v:IsVisible() and v.OnClick then return v end
         end
     end
     function c:click(name)
@@ -152,6 +175,16 @@ return function()
     E.ChatEdit_UpdateHeader=noop;E.ChatEdit_ParseText=noop;E.GuildRoster=noop
     E.GossipFrame=E.CreateFrame("Frame")
     E.GossipFrame:Hide()
+    -- FrameXML 5.4.8: closing hides the panel, OnHide calls CloseGossip, and the
+    -- client reports GOSSIP_CLOSED again before the first event reaches addons.
+    E.GossipFrame:RegisterEvent("GOSSIP_CLOSED")
+    E.GossipFrame:SetScript("OnEvent",function(f) f:Hide() end)
+    function E.CloseGossip() c:event("GOSSIP_CLOSED") end
+    E.GossipFrame:SetScript("OnHide",function() E.CloseGossip() end)
+    c.quests=0
+    function E.GetNumGossipAvailableQuests() return c.quests end
+    function E.GetNumGossipActiveQuests() return 0 end
+    function E.HideUIPanel(f) f:Hide() end
     E.GossipGreetingText=E.GossipFrame:CreateFontString()
     E.GossipFrameNpcNameText=E.GossipFrame:CreateFontString()
     E.NUMGOSSIPBUTTONS=32
@@ -159,7 +192,8 @@ return function()
     function E.GossipResize(b) b.resized=(b.resized or 0)+1 end
     function E.GetGossipOptions() if c.failMenu then error("not ready") end;return unpack(c.options) end
     function E.GetGossipText() return c.greeting or "Party management" end
-    function E.SelectGossipOption(i) table.insert(c.clicks,i) end
+    -- Recorded in the real 18414 client: this event comes before the post-hooks.
+    function E.SelectGossipOption(i) table.insert(c.clicks,i);c:event("GOSSIP_CONFIRM_CANCEL");if c.closeInside then c:event("GOSSIP_CLOSED") end end
     function E.GossipFrameOptionsUpdate(...)
         E.GossipGreetingText:SetText(E.GetGossipText())
         local a={...}
@@ -171,6 +205,47 @@ return function()
             b.type="Gossip";b:SetID((i+1)/2);b:SetText(a[i]);b:Show()
             E.GossipFrame.buttonIndex=E.GossipFrame.buttonIndex+1
         end
+    end
+    -- Secure buttons: attributes may not change while the fight lock is on, and a click runs
+    -- the prepared macro against the simulated target.
+    c.bindings={};c.actions81={}
+    function E.InCombatLockdown() return c.lock end
+    function o:SetAttribute(k,v)
+        assert(not c.lock,"protected change in combat: "..tostring(self.name))
+        self.attr=self.attr or {};self.attr[k]=v
+    end
+    function o:GetAttribute(k) return self.attr and self.attr[k] end
+    function o:EnableKeyboard() end
+    function E.SetOverrideBindingClick(_,_,key,name) assert(not c.lock);c.bindings[key]=name end
+    function E.ClearOverrideBindings() assert(not c.lock);c.bindings={} end
+    function E.GetBindingAction(key) return c.actions81[key] or "" end
+    function E.IsAltKeyDown() return false end
+    function E.IsControlKeyDown() return c.ctrl end
+    function E.IsShiftKeyDown() return false end
+    function E.UnitLevel(u) return c.units[u] and c.units[u].level or 90 end
+    function E.UnitIsVisible(u) return c.units[u]~=nil end
+    function E.GetSpellInfo(id) return "주문"..id end
+    function E.UnitAura(u,name) return c.units[u] and c.units[u].aura and c.units[u].aura[name] end
+    function c:macro(text)
+        for line in (text or ""):gmatch("[^\n]+") do
+            local say,name=line:match("^/s (.+)$"),line:match("^/target (.+)$")
+            if say then E.SendChatMessage(say,"SAY")
+            elseif name then self.last=self.units.target;self.units.target=assert(self.units[name],line);self:event("PLAYER_TARGET_CHANGED")
+            elseif line=="/targetlasttarget" then self.units.target=self.before
+            elseif line=="/cleartarget" then self.units.target=nil
+            else
+                local a,b=line:match("^/click %[@target,exists%] (%S+); (%S+)$")
+                local f=assert(E[self.units.target and a or b],"macro "..line)
+                self:macro(f.attr.macrotext)
+            end
+        end
+    end
+    function c:press(name,which)
+        local b=assert(E[name]);self.before=self.units.target
+        which=which or "LeftButton"
+        if b.PreClick then b:PreClick(which) end
+        if which=="LeftButton" and b.attr.type1=="macro" then self:macro(b.attr.macrotext1) end
+        if b.PostClick then b:PostClick(which) end
     end
     function E.GetBuildInfo() return "5.4.8",tostring(c.build),"",50400 end
     function E.SendChatMessage(s,k,l,n)

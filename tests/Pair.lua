@@ -3,6 +3,7 @@ local total=0
 for _,first in ipairs({true,false}) do
     local c=new()
     local E=c.g
+    E.BotChatKRDB={partyTalk=false}
     local function loadControl() c:load(".","MoP_BotControl_KR") end
     local function loadChat() c:load((os.getenv("BOTCHAT_REPO") or "../chat"),"BotChatKR") end
     if first then loadControl();loadChat() else loadChat();loadControl() end
@@ -35,31 +36,32 @@ for _,first in ipairs({true,false}) do
     c.units.party1.mp=100;c:step(4)
     c:check(#c.sent==0 and c:logged("마나 회복"),"notify only")
     c:msg("PARTY","물빵 좀");c:check(c:logged("마법사") and #c.sent==0,"food guidance")
+    local n=0
+    local function same(why) c:check(#c.sent==n,why) end
+    local function sent(cmd,why) c:send(cmd);n=n+1;same(why) end
     c:msg("PARTY","공격",nil,nil,502);c:msg("PARTY_LEADER","공격",nil,nil,502)
-    c:check(c:button("요청 보내기") and #c.sent==0,"explicit confirm")
-    c:click("요청 보내기");c:send(".bots control attack")
-    c:check(#c.sent==1 and not c:button("요청 보내기"),"exactly once")
-    c:step(1);c:msg("PARTY","공격");c.units.target.guid="0x0000000000000030";c:click("요청 보내기")
-    c:check(#c.sent==1,"stale target")
-    c:step(2);c:msg("PARTY","공격");c:msg("PARTY","공격하지 마")
-    c:check(not c:button("요청 보내기"),"negation discards pending")
-    c:msg("PARTY","준비됐어")
-    c:step(2);c:msg("PARTY","공격");c:step(12)
-    c:check(#c.sent==1 and not c:button("요청 보내기"),"no delayed sends")
-    c:msg("PARTY","공격");c.units.party2.guid="0x0000000017D78403";c:event("GROUP_ROSTER_UPDATE")
-    c:check(not c:button("요청 보내기"),"roster change")
-    c:step(2);c:msg("PARTY","공격");c.units.party1.dead=true;c:click("요청 보내기")
-    c:check(#c.sent==1,"recheck readiness on click")
-    c.units.party1.dead=false
-    c:step(2);c.leader=false;c:msg("PARTY","공격")
-    c:check(not c:button("요청 보내기"),"leader")
-    c.leader=true;c.raid=true;c:msg("RAID","따라와");c:msg("PARTY","따라와")
-    c:check(not c:button("요청 보내기"),"no raid controls")
+    sent(".bots control attack","party speech is sent once without a window")
+    c:check(not c:button("요청 보내기") and not E.MoPBotConfirm81 and c:logged("파티 대화 · 선택 대상 공격"),"no window, one notice")
+    c:step(12);same("no repeats")
+    for say,cmd in pairs({["따라와"]="follow 1",["따라오지 마"]="follow 0",["후퇴!"]="flee 1",["후퇴 꺼"]="flee 0",
+        ["선공 켜"]="aggressive 1",["선공 꺼"]="aggressive 0"}) do
+        c.units.target=nil;c:step(1);c:msg("PARTY",say);sent(".bots control "..cmd,say)
+    end
+    -- Ordinary conversation that only contains a command word never runs.
+    for _,say in ipairs({"공격할까?","후퇴?","따라와?","따라와 줘서 고마워","이제 공격해도 되나요","아까 후퇴 좋았어","나 따라와도 돼","선공 몹 많네",
+        "공격하지 마","힐러만 따라와","탱만 공격","가자"}) do c:step(1);c:msg("PARTY",say) end
+    same("no accidental commands")
+    local foe=c:unit("target","적",900);foe.npc=true;foe.enemy=true
+    c:step(1);c:msg("PARTY","쉬자");c:msg("PARTY","공격");same("rest holds an attack")
+    c:msg("PARTY","가자")
+    c.units.party1.dead=true;c:step(1);c:msg("PARTY","공격");same("readiness is checked");c.units.party1.dead=false
+    foe.hp=0;c:step(1);c:msg("PARTY","공격");same("dead target");foe.hp=100
+    c:step(2);c.leader=false;c:msg("PARTY","공격");same("leader");c.leader=true
+    c.raid=true;c:msg("RAID","따라와");c:msg("PARTY","따라와");same("no raid controls")
     c.raid=false;c.instance=true;c.kind="party";c:event("PLAYER_ENTERING_WORLD")
-    c:step(2);c:msg("PARTY","따라와");c:check(not c:button("요청 보내기"),"instance category")
-    c:msg("INSTANCE_CHAT","따라와");c:click("요청 보내기");c:send(".bots control follow 1")
-    c:step(2);c.overlap=true;c:msg("INSTANCE_CHAT","선공 꺼")
-    c:check(not c:button("요청 보내기") and #c.sent==2,"overlap")
+    c:step(2);c:msg("PARTY","따라와");same("instance category")
+    c:step(1);c:msg("INSTANCE_CHAT","따라와");sent(".bots control follow 1","instance party")
+    c:step(2);c.overlap=true;c:msg("INSTANCE_CHAT","선공 꺼");same("overlap")
     total=total+c.checks
 end
 print("PASS",total,"paired addons, both orders, speech boundaries and live revalidation")
