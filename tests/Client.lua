@@ -8,7 +8,7 @@ return function()
     c.g=E
     function c:check(ok,label)
         self.checks=self.checks+1
-        assert(ok,label or ("check "..self.checks))
+        if not ok then error(label or ("check "..self.checks),2) end
     end
     function c:load(root,name)
         local path=root.."/"..name.."/"
@@ -42,8 +42,9 @@ return function()
     function o:GetName() return self.name end
     function o:GetID() return self.id end
     function o:SetID(id) self.id=id end
-    function o:Hide() if not self.hidden then self.hidden=true;if self.OnHide then self:OnHide() end end end
-    function o:Show() if self.hidden then self.hidden=false;if self.OnShow then self:OnShow() end end end
+    function o:SetAlpha(value) self.alpha81=value end
+    function o:Hide() self.shown=false;if not self.hidden then self.hidden=true;if self.OnHide then self:OnHide() end end end
+    function o:Show() self.shown=true;if self.hidden then self.hidden=false;if self.OnShow then self:OnShow() end end end
     function o:IsShown() return not self.hidden end
     function o:IsVisible() return not self.hidden and (not self.parent or self.parent:IsVisible()) end
     function o:SetFontString(v) self.font=v end
@@ -229,7 +230,16 @@ return function()
     function c:macro(text)
         for line in (text or ""):gmatch("[^\n]+") do
             local say,name=line:match("^/s (.+)$"),line:match("^/target (.+)$")
-            if say then E.SendChatMessage(say,"SAY")
+            local exact=line:match("^/targetexact (.+)$")
+            if line=="/stopmacro [combat]" then
+                if self.units.player.combat or self.lock then return end
+            elseif exact then
+                self.units.target=nil
+                for key,unit in pairs(self.units) do
+                    if key:match("^party%d+$") and unit.name==exact and not unit.offline then self.units.target=unit;break end
+                end
+                self:event("PLAYER_TARGET_CHANGED")
+            elseif say then E.SendChatMessage(say,"SAY")
             elseif name then self.last=self.units.target;self.units.target=assert(self.units[name],line);self:event("PLAYER_TARGET_CHANGED")
             elseif line=="/targetlasttarget" then self.units.target=self.before
             elseif line=="/cleartarget" then self.units.target=nil
@@ -250,6 +260,11 @@ return function()
     function E.GetBuildInfo() return "5.4.8",tostring(c.build),"",50400 end
     function E.SendChatMessage(s,k,l,n)
         if c.raise then error("transport down") end
+        -- Record the actual target of a SAY macro before it restores selection.
+        if k=="SAY" then
+            c.said=c.said or {}
+            table.insert(c.said,{s,c.units.target and c.units.target.name})
+        end
         table.insert(c.sent,{s,k,l,n})
     end
     function E.GetTime() return c.time end
@@ -274,11 +289,21 @@ return function()
     c:unit("player","나",100,"TANK")
     c:unit("party1","치유봇",400000001,"HEALER","PRIEST")
     c:unit("party2","마법봇",400000002,"DAMAGER","MAGE")
+    -- A raid exposes the same players through raidN unit tokens. Individual
+    -- fixtures may still supply explicit raid units, or remove a party member.
+    setmetatable(c.units,{__index=function(t,key)
+        local i=c.raid and type(key)=="string" and tonumber(key:match("^raid(%d+)$"))
+        if i and i>=1 and i<=c.party+1 then
+            return rawget(t,i==1 and "player" or ("party"..(i-1)))
+        end
+    end})
     local function unit(u) return c.units[u] or {} end
     function E.UnitName(u) return unit(u).name end
     function E.UnitGUID(u) return unit(u).guid end
     function E.UnitClass(u) return unit(u).class,unit(u).class end
     function E.UnitExists(u) return c.units[u]~=nil end
+    function E.UnitIsDead(u) return unit(u).dead end
+    function E.UnitClassification(u) return unit(u).class2 or "normal" end
     function E.UnitIsDeadOrGhost(u) return unit(u).dead end
     function E.UnitIsConnected(u) return not unit(u).offline end
     function E.UnitCanAttack(_,u) return unit(u).enemy end
@@ -311,6 +336,11 @@ return function()
         local a={}
         for i,n in pairs(c.slots) do a[#a+1]=i;a[#a+1]=n end
         return unpack(a)
+    end
+    function E.LeaveChannelByName(name)
+        for slot,title in pairs(c.slots) do
+            if tonumber(name)==slot or name==title then c.slots[slot]=nil end
+        end
     end
     function E.JoinPermanentChannel(n,p,id,new)
         assert(p==nil and id==1 and new==1,"unexpected channel flags")

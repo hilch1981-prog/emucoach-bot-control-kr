@@ -79,6 +79,9 @@ c:check(filtered("PARTY","unknown SecretUser content",bot)=="unknown SecretUser 
 use("대사 끄기")
 c:check(filtered("PARTY","following",bot)=="following","independent reply preference")
 use("대사 켜기")
+-- Keep a live, explicitly selected gossip entry for the confirmation.
+-- Attack now sends a separate leave-retreat request and invalidates the old menu.
+request("manageparty");menu("Follow on","Attack")
 E.SelectGossipOption(1)
 E.StaticPopup1Text=E.GossipFrame:CreateFontString()
 E.StaticPopup1Text:SetText("Unmapped PrivateName 1334")

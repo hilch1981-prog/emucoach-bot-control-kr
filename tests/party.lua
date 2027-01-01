@@ -17,7 +17,9 @@ local function action(key,expected,fast)
     if not fast then c:step(1) end
     local before=#c.sent
     command(key)
-    c:check(#c.sent==before+(expected and 1 or 0),"count "..key)
+    local free=expected=="control attack" or expected=="control aggressive 1"
+    c:check(#c.sent==before+(free and 2 or expected and 1 or 0),"count "..key)
+    if free then c:check(c.sent[before+1][1]==".bots control flee 0" and c.sent[before+1][2]=="SAY","release precedes "..key) end
     if expected then c:send(".bots "..expected) end
 end
 for _,s in ipairs({".server shutdown 5",".bots control follow 2",".bots addRoleBotsToGroup 1 100",
@@ -66,22 +68,23 @@ h.mp=35;h.hp=64;action("다음 전투")
 h.hp=65;action("다음 전투","control attack")
 h.hp=100;h.mpMax=0;action("다음 전투")
 h.mpMax=100;h.hpMax=0;action("다음 전투")
-h.hpMax=100;h.combat=true;action("다음 전투")
+h.hpMax=100;h.combat=true;action("다음 전투","control attack")
 action(".bots control flee 1","control flee 1")
-h.combat=false;c.units.player.combat=true;action("다음 전투")
+h.combat=false;c.units.player.combat=true;action("다음 전투","control attack")
 c.units.player.combat=false;c.units.player.mp=1;action("다음 전투")
 c.units.player.mp=100
 c.units.party2=nil;action("다음 전투")
 c:unit("party2","마법봇",400000002,"DAMAGER","MAGE")
 c.party=0;action("다음 전투")
-c.party=2;c.raid=true;action("다음 전투")
+c.party=2;c.raid=true;action("다음 전투","control attack")
+c.leader=false;action("다음 전투");c.leader=true
 c.raid=false;c.kind="arena";action(".bots control attack")
 c.kind="pvp";action(".bots control attack")
 c.kind="party";c.leader=false;action(".bots control attack")
 c.leader=true;c.instance=true;c.overlap=true;action(".bots control attack")
 c.overlap=false;c.instance=false;c.build=12340;action(".bots manageparty")
 c.build=18414;c:step(1)
-use("휴식");action("다음 전투")
+use("휴식");action("다음 전투","control attack")
 use("재개");action("다음 전투","control attack")
 local before=#c.sent
 c:step(101);c:check(#c.sent==before,"no automatic combat")
