@@ -316,6 +316,14 @@ return function()
     function E.UnitGroupRolesAssigned(u) return unit(u).role or "NONE" end
     function E.UnitAffectingCombat(u) return unit(u).combat end
     function E.UnitIsUnit(a,b) return a==b or (unit(a).guid~=nil and unit(a).guid==unit(b).guid) end
+    -- 장소 대화가 읽는 클라이언트 함수
+    function E.GetSubZoneText() return c.sub or "" end
+    function E.UnitRace(u) return "오크","Orc" end
+    function E.SetMapToCurrentZone() end
+    function E.GetPlayerMapPosition() return .5,.5 end
+    function E.UnitOnTaxi() return c.taxi end
+    function E.UnitPlayerControlled(u) return c.units[u] and not c.units[u].npc end
+    function E.GetNumQuestLogEntries() return 0 end
     function E.GetRealZoneText() return c.area end
     function E.GetLocale() return "koKR" end
     function E.UnitFactionGroup() return "Horde" end

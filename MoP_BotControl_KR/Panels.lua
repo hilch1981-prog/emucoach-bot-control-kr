@@ -486,17 +486,16 @@ local faster=button(more,296,114,28,25,"+",function() talkDo("step",1) end,"봇�
 faster.caption="간격 늘리기"
 text(more,3,140,320,19,"나오는 대화 종류  "..pale.."·  눌러서 켜고 끕니다.|r","GameFontHighlightSmall")
 local talkKinds={}
-for i=1,15 do
+for i=1,16 do
     local b=button(more,((i-1)%4)*82,160+math.floor((i-1)/4)*25,78,23,"",function(self) talkDo("kind",self.kind) end)
     b:GetFontString():SetFontObject("GameFontHighlightSmall")
     talkKinds[i]=b
 end
-local talkAll=button(more,246,235,78,23,"모두 켜기",function() talkDo("kind") end,"꺼 둔 종류를 모두 다시 켭니다.")
-talkAll:GetFontString():SetFontObject("GameFontHighlightSmall")
+local talkAll=button(more,163,262,161,25,"종류 모두 켜기",function() talkDo("kind") end,"꺼 둔 종류를 모두 다시 켭니다.")
 talkJoin.quiet=true;talkAll.quiet=true
 button(pages.main,0,122,161,25,"명령어 보기",function() turn("words") end,"파티에 쓰면 알아듣는 말을 봅니다.")
 button(pages.main,163,122,161,25,"자세히",function() turn("more") end,"채널, 길드, AI, 간격, 대화 종류를 정합니다.")
-button(more,0,262,324,25,"간단히",function() turn("main") end,"자주 쓰는 설정만 봅니다.")
+button(more,0,262,161,25,"간단히",function() turn("main") end,"자주 쓰는 설정만 봅니다.")
 button(pages.words,0,262,324,25,"돌아가기",function() turn("main") end,"대화 설정으로 돌아갑니다.")
 local wordRows
 local function drawWords()
@@ -680,7 +679,7 @@ local function drawSettings(d)
     for i,v in ipairs(labels) do set(opts[i],v) end
     local link=L.legacy() and "이전 봇 대화가 메뉴 번역을 맡습니다. 5.2.0 이상으로 갱신하세요." or
         (C.linked() and "내 파티 대화에서 엠탐, 쉬자, 가자, 상태, 공격 등을 인식합니다." or "파티 대화는 봇 대화 5.2.0 이상을 켜고 연동을 선택하세요.")
-    set(settingInfo,pale.."버전 1.6.0|r")
+    set(settingInfo,pale.."버전 1.6.2|r")
     set(settingHelp,link.."\n/봇 소형 · 휴식 · 재개 · 상태 · 확인 · 복구\n"..pale.."진단은 가린 문구 유형만 저장하며 보내지 않습니다.|r")
 end
 local function drawMini(s,d,last)
