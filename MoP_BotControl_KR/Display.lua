@@ -145,7 +145,7 @@ function L.preview()
     local rows={}
     local data=L.settings().missing
     if type(data)~="table" then return "" end
-    local owner=L.owners.MoP_BotControl_KR and "봇 제어 1.6.2" or "봇 대화 5.6.2"
+    local owner=L.owners.MoP_BotControl_KR and "봇 제어 1.7.0" or "봇 대화 5.7.0"
     for k,n in pairs(data) do
         rows[#rows+1]=owner.." · "..k.." · "..n.."회"
     end

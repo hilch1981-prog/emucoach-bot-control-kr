@@ -452,10 +452,10 @@ end
 block(talkBox,0,0,324,28,{.93,.75,.42})
 local talkLamp=icon(talkBox,10,7,15,"unknown")
 local talkState=text(talkBox,28,2,196,24,nil,"GameFontHighlightSmall")
-local talkJoin=button(talkBox,230,2,92,24,"채널 입장",function() talkDo("join") end,"기본 공개 채널에 다시 들어가고 이 채팅창에 표시합니다.")
+local talkJoin=button(talkBox,230,2,92,24,"채널 입장",function() talkDo("join") end,"채널에 다시 들어갑니다. 어느 채팅창에도 나오지 않으면 기본 채팅창에 표시합니다.")
 local moods={}
 for i,v in ipairs({{"quiet","조용히","잡담은 아주 가끔만 하고, 도와 달라는 말과 결과는 그대로 합니다. 길드 잡담과 전투 뒤 이야기는 끕니다."},
-    {"normal","보통","기본 설정입니다."},{"loud","왁자지껄","공개 채널과 파티의 잡담이 자주 나옵니다."}}) do
+    {"normal","보통","기본 설정입니다."},{"loud","왁자지껄","채널과 파티의 잡담이 자주 나옵니다."}}) do
     local id=v[1]
     local b=button(pages.main,(i-1)*109,33,106,30,v[2],function() talkDo("mood",id) end,v[3].." AI 설정과 대화 종류는 바꾸지 않습니다.")
     b.id=id;b.quiet=true;moods[i]=b
@@ -471,12 +471,12 @@ option("main",0,68,161,"on","봇 대화 전체","봇의 말을 모두 켜거나 
 option("main",163,68,161,"state","파티 상태 알림","파티 봇이 실제 생명력과 마나, 생존기, 치유 결과를 확인하고 말합니다. 전투 중에도 나옵니다.")
 option("main",0,95,161,"auto","자동 요청","치유 성기사의 신의 가호와 치유 주술사의 마나 해일 토템을 전투마다 봇당 한 번 대신 요청합니다. 내 대상이 없으면 요청하지 않습니다.")
 option("main",163,95,161,"aid","구조 단추","봇마다 치유를 요청하는 단추 줄입니다. 전투 밖에서만 켜고 끕니다.")
-option("more",0,33,161,"ambient","공개 채널","봇들이 공개 채널과 길드에서 나누는 대화입니다.")
+option("more",0,33,161,"ambient","KOR 채널","봇들이 위에 적힌 채널과 길드에서 나누는 대화입니다.")
 option("more",163,33,161,"party","파티 대화","파티 봇의 잡담과 대답입니다. 켜면 파티에 쓴 글을 봇 한 명에게 귓속말로 전달합니다.")
 option("more",0,60,161,"tale","전투 뒤 이야기","전투에서 실제로 본 것을 파티 봇이 두세 줄로 이야기합니다.")
 option("more",163,60,161,"partyAI","파티 AI 대답","서버 AI가 파티 봇의 대답을 만듭니다. 끄면 준비된 대답을 씁니다.")
 option("more",0,87,107,"guild","길드 잡담","길드에 가입했을 때 길드 봇의 잡담을 섞습니다.")
-option("more",109,87,107,"user","내 말 전달","내 공개 채널과 길드 글을 봇 한 명에게 귓속말로 전달해 AI 대답을 받습니다. 개인 정보는 입력하지 마세요.")
+option("more",109,87,107,"user","내 말 전달","위에 적힌 채널과 길드에 내가 쓴 글을 봇 한 명에게 귓속말로 전달해 AI 대답을 받습니다. 개인 정보는 입력하지 마세요.")
 option("more",218,87,106,"llm","봇끼리 AI","준비된 질문을 봇에게 귓속말로 보내 AI 대답을 대화에 섞습니다.")
 local more=pages.more
 local slower=button(more,0,114,28,25,"−",function() talkDo("step",-1) end,"봇들이 더 자주 말합니다.")
@@ -524,9 +524,11 @@ local function drawTalk()
     for k,p in pairs(pages) do visible(p,k==talkPage) end
     if talkPage=="words" then drawWords() end
     picture(talkLamp,not v.on and "unknown" or v.shown and "on" or "ask")
-    set(talkState,not v.on and "봇 대화가 꺼져 있습니다." or not v.id and warn..(v.busy and "공개 채널에 들어가는 중" or "공개 채널에 없습니다.").."|r" or
-        not v.shown and warn.."공개 채널을 보는 채팅창이 없습니다.|r" or
-        "공개 채널 /"..v.id.."   "..pale..(v.bots and "말할 봇 "..v.bots.."명" or "봇 찾는 중").."|r")
+    -- 봇 대화 5.6.2까지는 기본 공개 채널을 쓴다. 이름은 그 애드온이 알려 주는 대로 적는다.
+    local room=v.room or "공개 채널"
+    set(talkState,not v.on and "봇 대화가 꺼져 있습니다." or not v.id and warn..room..(v.busy and "에 들어가는 중" or "에 없습니다.").."|r" or
+        not v.shown and warn..room.."을 보는 채팅창이 없습니다.|r" or
+        room.." /"..v.id.."   "..pale..(v.bots and "말할 봇 "..v.bots.."명" or "봇 찾는 중").."|r")
     talkJoin:paint(v.on and not v.shown,not v.on and "봇 대화 전체를 먼저 켜세요." or v.shown and "이미 들어가 있습니다." or nil)
     local mood=api.moodNow()
     for _,b in ipairs(moods) do b:paint(b.id==mood) end
@@ -535,7 +537,7 @@ local function drawTalk()
     for _,b in ipairs(talkOpts) do
         local on=v[b.id]
         local own=b.id=="auto" or b.id=="aid"
-        set(b,b.label.."  ·  "..yn(on))
+        set(b,(b.id=="ambient" and room or b.label).."  ·  "..yn(on))
         b:paint(on or "idle",not own and (needsParty[b.id] and not v.party and "파티 대화를 먼저 켜세요." or b.id~="on" and not v.on and "봇 대화 전체를 먼저 켜세요.")
             or b.id=="aid" and C.db.quickBar==false and "설정에서 빠른 단추를 먼저 켜세요." or nil)
     end
@@ -679,7 +681,7 @@ local function drawSettings(d)
     for i,v in ipairs(labels) do set(opts[i],v) end
     local link=L.legacy() and "이전 봇 대화가 메뉴 번역을 맡습니다. 5.2.0 이상으로 갱신하세요." or
         (C.linked() and "내 파티 대화에서 엠탐, 쉬자, 가자, 상태, 공격 등을 인식합니다." or "파티 대화는 봇 대화 5.2.0 이상을 켜고 연동을 선택하세요.")
-    set(settingInfo,pale.."버전 1.6.2|r")
+    set(settingInfo,pale.."버전 1.7.0|r")
     set(settingHelp,link.."\n/봇 소형 · 휴식 · 재개 · 상태 · 확인 · 복구\n"..pale.."진단은 가린 문구 유형만 저장하며 보내지 않습니다.|r")
 end
 local function drawMini(s,d,last)

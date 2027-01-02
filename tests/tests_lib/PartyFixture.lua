@@ -38,7 +38,7 @@ function K.make(o)
     c:event("PLAYER_LOGIN");c:event("PLAYER_ENTERING_WORLD")
     c.use=E.SlashCmdList.BOTCHATKR
     local step=c.step
-    function c:step(n) for _=1,n do step(self,1);if self.whoDue then self.whoDue=nil;self:event("WHO_LIST_UPDATE") end end end
+    function c:step(n) for i=1,math.ceil(n) do step(self,math.min(1,n-i+1));if self.whoDue then self.whoDue=nil;self:event("WHO_LIST_UPDATE") end end end
     function c:bots(tab) local r={};for _,v in ipairs(self.logs) do if v[2]:find("[봇]",1,true) and (not tab or tab==v[1]) then r[#r+1]=v[2] end end;return r end
     function c:partyLines(tab) local r={};for _,v in ipairs(self.logs) do if v[2]:find("|Hchannel:PARTY|h",1,true) and (not tab or tab==v[1]) then r[#r+1]=v[2] end end;return r end
     return c

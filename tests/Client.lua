@@ -362,5 +362,47 @@ return function()
         table.insert(f.channelList,n)
         table.insert(f.zoneChannelList,0)
     end
+    -- KOR은 직접 만든 이름의 채널이다. 기본 채널(c.slots)과 따로 두고, 지역을 옮겨도 남는다.
+    do
+        local function ours(n) return type(n)=="string" and n:upper()=="KOR" end
+        local real={}
+        c.korAt=9;c.korJoins=0;c.korTab=0
+        local wrap={
+            GetChannelName=function(f) return function(k)
+                if c.korIn and (k==c.korAt or ours(k)) then return c.korAt,c.korName or "KOR",0 end
+                return f(k)
+            end end,
+            JoinPermanentChannel=function(f) return function(n,p,id,voice)
+                if not ours(n) then return f(n,p,id,voice) end
+                assert(p==nil and id==1 and voice==1,"KOR flags")
+                c.korJoins=c.korJoins+1
+                if c.korReject=="name" then return nil end
+                if c.korReject=="silent" then return 0,n end
+                if c.korReject=="password" then c:event("CHANNEL_PASSWORD_REQUEST",n);return 0,n end
+                if c.korReject then c:event("CHAT_MSG_CHANNEL_NOTICE",c.korReject,"","","","","",0,0,"KOR");return 0,n end
+                c.korIn=true
+                c:event("CHAT_MSG_CHANNEL_NOTICE","YOU_JOINED","","",c.korAt..". KOR","","",0,c.korAt,"KOR")
+                return 0,n
+            end end,
+            LeaveChannelByName=function(f) return function(n)
+                if not c.korIn or not (ours(n) or tonumber(n)==c.korAt) then return f and f(n) end
+                c.korIn=nil
+                for i=1,3 do local w=E["ChatFrame"..i];for k,v in pairs(w.channelList or {}) do if ours(v) then w.channelList[k]=nil;w.zoneChannelList[k]=nil end end end
+                c:event("CHAT_MSG_CHANNEL_NOTICE","YOU_LEFT","","",c.korAt..". KOR","","",0,c.korAt,"KOR")
+            end end,
+            ChatFrame_AddChannel=function(f) return function(w,n)
+                if not ours(n) then return f(w,n) end
+                c.korTab=c.korTab+1
+                local i=1;while w.channelList[i] do i=i+1 end
+                w.channelList[i]=n;w.zoneChannelList[i]=0
+            end end}
+        E.ChatFrame_RemoveChannel=E.ChatFrame_RemoveChannel or function(w,n) for k,v in pairs(w.channelList) do if v:upper()==n:upper() then w.channelList[k]=nil;w.zoneChannelList[k]=nil end end end
+        for k,w in pairs(wrap) do real[k]=w(rawget(E,k) or function() end);rawset(E,k,nil) end
+        local hook=E.hooksecurefunc
+        E.hooksecurefunc=function(...) c.hooking=true;hook(...);c.hooking=nil end
+        setmetatable(E,{__index=function(_,k) if real[k]~=nil then return real[k] end;return _G[k] end,
+            __newindex=function(t,k,v) if wrap[k] then real[k]=c.hooking and v or wrap[k](v) else rawset(t,k,v) end end})
+        function c:kor(text,name,guid) self:msg("CHANNEL",text,name,guid,nil,self.korAt,"KOR",0) end
+    end
     return c
 end

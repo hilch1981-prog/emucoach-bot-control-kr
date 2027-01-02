@@ -1,3 +1,4 @@
+-- 5.7.0: 봇의 말은 KOR에 나온다. 사람 사이의 공개 채널 글은 그대로 지나가는지 본다.
 -- In-memory channel relay. No network. Two independently isolated tabs and event loops.
 local new=dofile("tests/Client.lua")
 local function client(zone,slot,tab,char,id)
@@ -9,6 +10,7 @@ local function client(zone,slot,tab,char,id)
     c.slot=slot;c.tab=tab;c.party=0
     table.insert(c.g["ChatFrame"..tab].channelList,c.slots[slot])
     table.insert(c.g["ChatFrame"..tab].zoneChannelList,1)
+    table.insert(c.g["ChatFrame"..tab].channelList,"KOR");table.insert(c.g["ChatFrame"..tab].zoneChannelList,0);c.korIn=true
     c.who={"가계획","가기만세","가나지","유저"}
     c:load((os.getenv("BOTCHAT_REPO") or "../chat"),"BotChatKR");c:load(".","MoP_BotControl_KR")
     c:event("PLAYER_LOGIN");c:event("PLAYER_ENTERING_WORLD");c:step(3)
@@ -47,6 +49,7 @@ for _,c in ipairs({a,b}) do
     c:check(c.g.ChatFrame1.zoneChannelList[1]==2 and c.g["ChatFrame"..c.tab].zoneChannelList[c.tab==1 and 2 or 1]==1,"zone configuration unchanged")
     c.g.SlashCmdList.BOTCHATKR("상태")
     c:check(c:logged("공개 채널 참여 중 · /"..c.slot),"receive evidence")
+    c:check(c:logged("KOR 채널 참여 중 · /9") and c:logged("[9. KOR]",c.tab),"bot talk in KOR")
     c:check(#c.subscriptions==0 and  #c.joins==0,"respect hand-picked tab")
 end
 b.g.SlashCmdList.BOTCHATKR("끄기")
